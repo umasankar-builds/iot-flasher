@@ -93,11 +93,12 @@ let nl=0;
 function log(t,c){const d=document.createElement('div');if(c)d.className=c;d.textContent=String(t).replace(/\r/g,'');$('con').appendChild(d);$('con').scrollTop=1e9;$('lines').textContent=(++nl)+' lines'}
 function clearLog(){$('con').textContent='';nl=0;$('lines').textContent='0 lines'}
 function copyLog(){navigator.clipboard?.writeText($('con').innerText).then(()=>log('Console copied','ok'),()=>{})}
-/* ---------- storage ---------- */
-const dbp=new Promise((res,rej)=>{try{const r=indexedDB.open('flasher',1);r.onupgradeneeded=()=>r.result.createObjectStore('p',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});
-async function store(mode,fn){const d=await dbp;return new Promise((res,rej)=>{const t=d.transaction('p',mode),rq=fn(t.objectStore('p'));t.oncomplete=()=>res(rq.result);t.onerror=()=>rej(t.error)})}
-async function load(){try{S.list=await store('readonly',s=>s.getAll())}catch(e){log('Saved projects are unavailable in this browser. Projects will last only until you close the page.','er')}render()}
-const put=p=>store('readwrite',s=>s.put(p)).catch(()=>{});
+/* ---------- storage (Supabase) ---------- */
+const SB='https://aygmugoxmazjqlszztby.supabase.co',KEY='sb_publishable_j7TNoeLnB8-wgu2Nt8DBpA_jv4Vt6Ib';
+const pubUrl=p=>SB+'/storage/v1/object/public/firmware/'+encodeURIComponent(p);
+async function api(path,o={}){const r=await fetch(SB+path,{...o,headers:{apikey:KEY,...(o.headers||{})}});if(!r.ok)throw new Error(r.status+' '+(await r.text()).slice(0,160));return r}
+const fromRow=r=>({id:r.id,name:r.name,chip:r.chip,cat:r.category||'',addr:r.addr||'0x10000',desc:r.notes||'',file:r.file_name,path:r.file_path,fav:!!r.favorite,ts:Date.parse(r.created_at)});
+async function load(){try{S.list=(await(await api('/rest/v1/projects?select=*&order=created_at.desc')).json()).map(fromRow);log('Cloud database connected. '+S.list.length+' project(s) loaded.','ok')}catch(e){log('Could not load projects from Supabase: '+e.message,'er')}render()}
 /* ---------- projects UI ---------- */
 function render(){
  const q=$('q').value.toLowerCase(),fb=$('fb').value,fc=$('fc').value;
@@ -109,7 +110,7 @@ function render(){
  r.sort((a,b)=>S.sort=='name'?a.name.localeCompare(b.name):S.sort=='old'?a.ts-b.ts:b.ts-a.ts);
  $('cnt').textContent=r.length+' of '+S.list.length;
  $('plist').innerHTML=r.length?r.map(p=>`<div class="proj ${S.sel==p.id?'sel':''}"><div class="row" style="justify-content:space-between"><h4>${esc(p.name)}</h4><button data-a="fav" data-id="${p.id}" aria-label="Favorite" style="border:0;background:none;padding:0;font-size:15px">${p.fav?'★':'☆'}</button></div>
- <div class="row"><span class="badge">${esc(p.chip)}</span>${p.cat?`<span class="badge">${esc(p.cat)}</span>`:''}<span class="mu small">${kb(p.data.byteLength)}</span></div>
+ <div class="row"><span class="badge">${esc(p.chip)}</span>${p.cat?`<span class="badge">${esc(p.cat)}</span>`:''}${p.size?`<span class="mu small">${kb(p.size)}</span>`:''}</div>
  ${p.desc?`<div class="mu small">${esc(p.desc)}</div>`:''}<div class="mu small">${esc(p.file)} @ ${esc(p.addr)}</div>
  <div class="row"><button class="pri" data-a="use" data-id="${p.id}">${S.sel==p.id?'Selected':'Use'}</button><button data-a="del" data-id="${p.id}">Delete</button></div></div>`).join('')
  :`<div class="empty"><div style="font-size:26px">📂</div><b style="color:var(--tx)">${S.list.length?'No projects match':'No firmware published yet'}</b><br>${S.list.length?'Try clearing the filters.':'Click “Add project” to save a firmware, or drop a .bin into the Firmware file panel to flash it once.'}</div>`}
@@ -118,15 +119,18 @@ $('chips').onclick=e=>{if(e.target.dataset.k){S.f=e.target.dataset.k;render()}};
 ['q','fb','fc'].forEach(i=>$(i).oninput=render);
 $('sort').onclick=()=>{S.sort={new:'old',old:'name',name:'new'}[S.sort];$('sort').textContent={new:'Newest',old:'Oldest',name:'A–Z'}[S.sort];render()};
 $('plist').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const p=S.list.find(x=>x.id==b.dataset.id);if(!p)return;
- if(b.dataset.a=='fav'){p.fav=!p.fav;await put(p)}
- if(b.dataset.a=='del'&&confirm('Delete “'+p.name+'”?')){S.list=S.list.filter(x=>x!=p);await store('readwrite',s=>s.delete(p.id)).catch(()=>{});if(S.sel==p.id){S.sel=null;S.fw=null;fwUi()}}
- if(b.dataset.a=='use'){S.sel=p.id;setFam(fam(p.chip));$('chip').value=p.chip;S.fw={name:p.file,data:new Uint8Array(p.data),pid:p.id,title:p.name};$('addr').value=p.addr;fwUi();log('Selected project: '+p.name)}
+ if(b.dataset.a=='fav'){p.fav=!p.fav;api('/rest/v1/projects?id=eq.'+p.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({favorite:p.fav})}).catch(e=>log('Favorite not saved: '+e.message,'er'))}
+ if(b.dataset.a=='del'&&confirm('Delete “'+p.name+'”?')){S.list=S.list.filter(x=>x!=p);try{await api('/rest/v1/projects?id=eq.'+p.id,{method:'DELETE'});await api('/storage/v1/object/firmware/'+encodeURIComponent(p.path),{method:'DELETE'}).catch(()=>{});log('Deleted '+p.name)}catch(e){log('Delete failed: '+e.message,'er')}if(S.sel==p.id){S.sel=null;S.fw=null;fwUi()}}
+ if(b.dataset.a=='use'){try{log('Downloading '+p.file+'…');const rs=await fetch(pubUrl(p.path));if(!rs.ok)throw new Error('HTTP '+rs.status);const d=new Uint8Array(await rs.arrayBuffer());p.size=d.length;S.sel=p.id;setFam(fam(p.chip));$('chip').value=p.chip;S.fw={name:p.file,data:d,pid:p.id,title:p.name};$('addr').value=p.addr;fwUi();log('Selected project: '+p.name+' ('+kb(d.length)+')','ok')}catch(e){log('Download failed: '+e.message,'er')}}
  render()};
 $('add').onclick=()=>{$('pc').innerHTML=[...CH.ESP32,...CH.Arduino].map(c=>`<option>${c}</option>`).join('');$('pc').value=$('chip').value;$('pf').reset();$('pc').value=$('chip').value;$('pa').value=$('addr').value;$('dlg').showModal()};
 $('pcancel').onclick=()=>$('dlg').close();
-$('pf').onsubmit=async()=>{const f=$('pf2').files[0];if(!f)return;const data=await f.arrayBuffer();
- const p={id:Date.now().toString(36),name:$('pn').value.trim(),chip:$('pc').value,cat:$('pk').value.trim(),addr:$('pa').value.trim()||'0x0',desc:$('pd').value.trim(),file:f.name,fav:false,ts:Date.now(),data};
- S.list.push(p);await put(p);log('Saved project: '+p.name,'ok');render()};
+$('pf').onsubmit=async()=>{const f=$('pf2').files[0];if(!f)return;const path=Date.now()+'-'+f.name.replace(/[^\w.\-]/g,'_');
+ const rec={name:$('pn').value.trim(),chip:$('pc').value,category:$('pk').value.trim()||null,addr:$('pa').value.trim()||'0x0',notes:$('pd').value.trim()||null,file_name:f.name,file_path:path};
+ try{log('Uploading '+f.name+'…');await api('/storage/v1/object/firmware/'+path,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:f});
+  const r=await api('/rest/v1/projects',{method:'POST',headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(rec)});
+  const p=fromRow((await r.json())[0]);p.size=f.size;S.list.push(p);log('Saved to the cloud: '+p.name,'ok');render()}
+ catch(e){log('Upload failed: '+e.message,'er')}};
 /* ---------- target + firmware ---------- */
 function setFam(f){S.fam=f;[...$('fam').children].forEach(b=>b.classList.toggle('on',b.dataset.f==f));$('chip').innerHTML=CH[f].map(c=>`<option>${c}</option>`).join('');upd()}
 $('fam').onclick=e=>{if(e.target.dataset.f)setFam(e.target.dataset.f)};$('chip').onchange=upd;
