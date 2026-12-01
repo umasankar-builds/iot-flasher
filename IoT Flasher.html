@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>IoT Flasher</title>
+<style>
+:root{color-scheme:dark;--bg:#0a0f1a;--p:#101826;--p2:#0a111d;--bd:#243049;--tx:#e6ebf5;--mu:#7d8aa5;--ac:#2f6df6;--ok:#22c55e;--er:#ef4444;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:light){:root:not([data-theme="dark"]){color-scheme:light;--bg:#eef2f8;--p:#fff;--p2:#f4f6fb;--bd:#d5dbe8;--tx:#111a2c;--mu:#5d6a85}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:13px/1.4 "Segoe UI",system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--p);border:1px solid var(--bd);border-radius:8px;padding:7px 12px}
+button:hover:not(:disabled){border-color:var(--ac)}button:disabled{opacity:.45;cursor:not-allowed}
+button.pri{background:var(--ac);border-color:var(--ac);color:#fff}
+input,select,textarea{background:var(--p2);border:1px solid var(--bd);border-radius:8px;padding:7px 10px;width:100%}
+:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+.wrap{max-width:1180px;margin:0 auto;padding:12px}
+.steps{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:14px}
+.step{background:var(--p);border:1px solid var(--bd);border-radius:10px;padding:9px 12px;display:flex;gap:10px;align-items:center}
+.step i{width:26px;height:26px;border-radius:7px;background:var(--bd);display:grid;place-items:center;font-style:normal}
+.step b{display:block;font-size:11px}.step span{font-size:10px;color:var(--mu)}
+.step.bad{background:#3a1416;border-color:#7f1d1d}.step.on{border-color:var(--ac)}.step.done{border-color:var(--ok)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px}
+@media(max-width:820px){.grid,.steps{grid-template-columns:1fr}}
+.card{background:var(--p);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:14px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.grow{flex:1;min-width:140px}
+.chips button{border-radius:6px;padding:2px 10px;font-size:11px}.chips button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.mu{color:var(--mu)}.small{font-size:11px}
+#plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:12px;min-height:150px;border-top:1px solid var(--bd);padding-top:12px}
+.empty{grid-column:1/-1;text-align:center;padding:30px 10px;color:var(--mu)}
+.proj{background:var(--p2);border:1px solid var(--bd);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.proj.sel{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac)}
+.proj h4{margin:0;font-size:13px;word-break:break-word}.badge{font-size:10px;border:1px solid var(--bd);border-radius:5px;padding:1px 6px;color:var(--mu)}
+.proj .row button{padding:3px 8px;font-size:11px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--bd);margin:-12px -12px 10px;padding:0 12px}
+.tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:10px 12px}.tabs button.on{border-color:var(--ac);color:var(--ac)}
+pre{margin:0;background:var(--p2);border:1px solid var(--bd);border-radius:8px;padding:10px;height:200px;overflow:auto;font:11px/1.5 Consolas,monospace;white-space:pre-wrap;word-break:break-all}
+.er{color:var(--er)}.ok{color:var(--ok)}
+.kv{border:1px solid var(--bd);border-radius:8px}.kv div{display:flex;justify-content:space-between;padding:7px 10px;border-top:1px solid var(--bd)}.kv div:first-child{border:0}.kv b{font:600 11px Consolas,monospace;text-align:right;word-break:break-all}
+.drop{border:1.5px dashed var(--bd);border-radius:10px;padding:12px;text-align:center;color:var(--mu);cursor:pointer}.drop.over{border-color:var(--ac);color:var(--tx)}
+.bar{height:6px;background:var(--bd);border-radius:4px;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;width:0;background:var(--ac);transition:width .15s}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--p2);border:1px solid var(--bd);border-radius:9px;padding:3px;margin:10px 0}
+.seg button{border:0;background:none}.seg button.on{background:var(--p);border:1px solid var(--bd)}
+dialog{background:var(--p);color:var(--tx);border:1px solid var(--bd);border-radius:12px;width:min(420px,92vw);padding:16px}dialog::backdrop{background:#0008}
+label{display:block;margin:8px 0 3px;color:var(--mu);font-size:11px}
+</style></head><body><div class="wrap">
+<div class="steps"><div class="step bad" id="s1"><i>⚡</i><div><b>Connect</b><span id="s1t">No board connected</span></div></div>
+<div class="step" id="s2"><i>📦</i><div><b>Choose</b><span id="s2t">Pick firmware</span></div></div>
+<div class="step" id="s3"><i>⬆</i><div><b>Flash</b><span id="s3t">Write to the board</span></div></div></div>
+<div class="grid"><div>
+<div class="card">
+<div class="row"><input class="grow" id="q" placeholder="Search projects…" aria-label="Search projects">
+<select id="fb" style="width:auto" aria-label="Board"><option value="">All boards</option></select>
+<select id="fc" style="width:auto" aria-label="Category"><option value="">All categories</option></select>
+<button id="sort">Newest</button><button class="pri" id="add">+ Add project</button></div>
+<div class="row chips" style="margin-top:10px"><span class="row chips" id="chips"></span><span class="mu small" style="margin-left:auto" id="cnt"></span></div>
+<div id="plist"></div></div>
+<div class="card"><div class="tabs"><button class="on" data-t="con">Console</button><button data-t="mon">Monitor</button><button data-t="his">History</button></div>
+<div id="t-con"><div class="row small mu" style="justify-content:space-between;margin-bottom:6px"><span id="lines">0 lines</span><span><button onclick="copyLog()" style="padding:2px 8px">Copy</button> <button onclick="clearLog()" style="padding:2px 8px">Clear</button></span></div><pre id="con" aria-live="polite"></pre></div>
+<div id="t-mon" hidden><div class="row" style="margin-bottom:6px"><button id="mstart">Start monitor</button><select id="mbaud" style="width:auto"><option>115200</option><option>9600</option><option>74880</option><option>921600</option></select><button onclick="mon.textContent=''">Clear</button></div><pre id="mon"></pre>
+<div class="row" style="margin-top:6px"><input class="grow" id="msend" placeholder="Send a line to the board"><button id="msb">Send</button></div></div>
+<div id="t-his" hidden><div class="row" style="justify-content:flex-end;margin-bottom:6px"><button onclick="localStorage.removeItem('hist');drawHist()">Clear history</button></div><pre id="his"></pre></div></div>
+</div>
+<div><div class="card">
+<div class="row"><b style="font-size:14px" id="ftitle">Flash target</b></div><div class="mu small" id="fsub">Nothing selected</div>
+<div class="seg" id="fam"><button class="on" data-f="ESP32">ESP32</button><button data-f="Arduino">Arduino</button></div>
+<label for="chip">Target chip</label><select id="chip"></select>
+<label for="baud">Flash speed</label><select id="baud"><option>921600</option><option>460800</option><option>115200</option></select>
+<div class="row" style="margin-top:10px"><button class="grow" id="bc">Connect</button><button class="grow pri" id="bf" disabled>Flash now</button></div>
+<div class="kv" style="margin-top:12px;background:var(--p2)"><div><span id="bs">No board connected</span></div></div>
+<label>Firmware file</label>
+<div class="drop" id="drop" tabindex="0" role="button"><span id="dtxt">Drop a .bin or .hex here, or click to browse</span><input type="file" id="file" accept=".bin,.hex" hidden></div>
+<div class="row" style="margin-top:6px"><div class="grow"><label for="addr" style="margin:0">Flash address</label><input id="addr" value="0x10000"></div><button id="save" disabled style="align-self:end">Save as project</button></div>
+<div class="row" style="margin:12px 0 4px;justify-content:space-between"><b>Device information</b><button id="insp" style="padding:2px 8px;font-size:11px">Inspect</button></div>
+<div class="kv"><div><span class="mu">Chip</span><b id="i-chip">Not connected</b></div><div><span class="mu">Adapter</span><b id="i-ad">–</b></div><div><span class="mu">USB ID</span><b id="i-usb">–</b></div><div><span class="mu">MAC address</span><b id="i-mac">–</b></div><div><span class="mu">Flash size</span><b id="i-fs">–</b></div></div>
+<div class="row" style="margin-top:12px;justify-content:space-between"><b>Ready to flash</b><b id="pct" style="color:var(--ac)">0%</b></div><div class="bar"><i id="bar"></i></div>
+<label class="row" style="margin:6px 0 0;color:var(--tx)"><input type="checkbox" id="erase" style="width:auto"> Erase entire flash first</label>
+</div></div></div></div>
+<dialog id="dlg"><form method="dialog" id="pf" style="margin:0"><b style="font-size:15px">Add project</b>
+<label for="pn">Name</label><input id="pn" required><label for="pc">Board</label><select id="pc"></select>
+<label for="pk">Category</label><input id="pk" list="cats" placeholder="e.g. Sensors, Home automation"><datalist id="cats"></datalist>
+<label for="pa">Flash address</label><input id="pa" value="0x10000"><label for="pd">Notes</label><textarea id="pd" rows="2"></textarea>
+<label for="pf2">Firmware (.bin / .hex)</label><input type="file" id="pf2" accept=".bin,.hex" required>
+<div class="row" style="margin-top:14px;justify-content:flex-end"><button type="button" id="pcancel">Cancel</button><button class="pri" type="submit">Save project</button></div></form></dialog>
+<script>
+const $=id=>document.getElementById(id);
+const CH={ESP32:['ESP32','ESP32-S2','ESP32-S3','ESP32-C3','ESP8266'],Arduino:['Arduino Uno','Arduino Nano','Arduino Mega']};
+const fam=c=>c.startsWith('Arduino')?'Arduino':'ESP32';
+const S={port:null,tr:null,ld:null,fw:null,fam:'ESP32',list:[],f:'all',sel:null,sort:'new',busy:false,mon:null};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const kb=n=>n>1048576?(n/1048576).toFixed(2)+' MB':(n/1024).toFixed(1)+' KB';
+/* ---------- console ---------- */
+let nl=0;
+function log(t,c){const d=document.createElement('div');if(c)d.className=c;d.textContent=String(t).replace(/\r/g,'');$('con').appendChild(d);$('con').scrollTop=1e9;$('lines').textContent=(++nl)+' lines'}
+function clearLog(){$('con').textContent='';nl=0;$('lines').textContent='0 lines'}
+function copyLog(){navigator.clipboard?.writeText($('con').innerText).then(()=>log('Console copied','ok'),()=>{})}
+/* ---------- storage ---------- */
+const dbp=new Promise((res,rej)=>{try{const r=indexedDB.open('flasher',1);r.onupgradeneeded=()=>r.result.createObjectStore('p',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});
+async function store(mode,fn){const d=await dbp;return new Promise((res,rej)=>{const t=d.transaction('p',mode),rq=fn(t.objectStore('p'));t.oncomplete=()=>res(rq.result);t.onerror=()=>rej(t.error)})}
+async function load(){try{S.list=await store('readonly',s=>s.getAll())}catch(e){log('Saved projects are unavailable in this browser. Projects will last only until you close the page.','er')}render()}
+const put=p=>store('readwrite',s=>s.put(p)).catch(()=>{});
+/* ---------- projects UI ---------- */
+function render(){
+ const q=$('q').value.toLowerCase(),fb=$('fb').value,fc=$('fc').value;
+ const boards=[...new Set(S.list.map(p=>p.chip))],cats=[...new Set(S.list.map(p=>p.cat).filter(Boolean))];
+ fill($('fb'),'All boards',boards);fill($('fc'),'All categories',cats);
+ $('cats').innerHTML=cats.map(c=>`<option value="${esc(c)}">`).join('');
+ $('chips').innerHTML=[['all','All'],['fav','Favorites'],['ESP32','ESP32'],['Arduino','Arduino']].map(([k,l])=>`<button data-k="${k}" class="${S.f==k?'on':''}">${l}</button>`).join('');
+ let r=S.list.filter(p=>(!q||(p.name+p.desc+p.cat).toLowerCase().includes(q))&&(!fb||p.chip==fb)&&(!fc||p.cat==fc)&&(S.f=='all'||(S.f=='fav'?p.fav:fam(p.chip)==S.f)));
+ r.sort((a,b)=>S.sort=='name'?a.name.localeCompare(b.name):S.sort=='old'?a.ts-b.ts:b.ts-a.ts);
+ $('cnt').textContent=r.length+' of '+S.list.length;
+ $('plist').innerHTML=r.length?r.map(p=>`<div class="proj ${S.sel==p.id?'sel':''}"><div class="row" style="justify-content:space-between"><h4>${esc(p.name)}</h4><button data-a="fav" data-id="${p.id}" aria-label="Favorite" style="border:0;background:none;padding:0;font-size:15px">${p.fav?'★':'☆'}</button></div>
+ <div class="row"><span class="badge">${esc(p.chip)}</span>${p.cat?`<span class="badge">${esc(p.cat)}</span>`:''}<span class="mu small">${kb(p.data.byteLength)}</span></div>
+ ${p.desc?`<div class="mu small">${esc(p.desc)}</div>`:''}<div class="mu small">${esc(p.file)} @ ${esc(p.addr)}</div>
+ <div class="row"><button class="pri" data-a="use" data-id="${p.id}">${S.sel==p.id?'Selected':'Use'}</button><button data-a="del" data-id="${p.id}">Delete</button></div></div>`).join('')
+ :`<div class="empty"><div style="font-size:26px">📂</div><b style="color:var(--tx)">${S.list.length?'No projects match':'No firmware published yet'}</b><br>${S.list.length?'Try clearing the filters.':'Click “Add project” to save a firmware, or drop a .bin into the Firmware file panel to flash it once.'}</div>`}
+function fill(sel,first,vals){const v=sel.value;sel.innerHTML=`<option value="">${first}</option>`+vals.map(x=>`<option>${esc(x)}</option>`).join('');sel.value=vals.includes(v)?v:''}
+$('chips').onclick=e=>{if(e.target.dataset.k){S.f=e.target.dataset.k;render()}};
+['q','fb','fc'].forEach(i=>$(i).oninput=render);
+$('sort').onclick=()=>{S.sort={new:'old',old:'name',name:'new'}[S.sort];$('sort').textContent={new:'Newest',old:'Oldest',name:'A–Z'}[S.sort];render()};
+$('plist').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const p=S.list.find(x=>x.id==b.dataset.id);if(!p)return;
+ if(b.dataset.a=='fav'){p.fav=!p.fav;await put(p)}
+ if(b.dataset.a=='del'&&confirm('Delete “'+p.name+'”?')){S.list=S.list.filter(x=>x!=p);await store('readwrite',s=>s.delete(p.id)).catch(()=>{});if(S.sel==p.id){S.sel=null;S.fw=null;fwUi()}}
+ if(b.dataset.a=='use'){S.sel=p.id;setFam(fam(p.chip));$('chip').value=p.chip;S.fw={name:p.file,data:new Uint8Array(p.data),pid:p.id,title:p.name};$('addr').value=p.addr;fwUi();log('Selected project: '+p.name)}
+ render()};
+$('add').onclick=()=>{$('pc').innerHTML=[...CH.ESP32,...CH.Arduino].map(c=>`<option>${c}</option>`).join('');$('pc').value=$('chip').value;$('pf').reset();$('pc').value=$('chip').value;$('pa').value=$('addr').value;$('dlg').showModal()};
+$('pcancel').onclick=()=>$('dlg').close();
+$('pf').onsubmit=async()=>{const f=$('pf2').files[0];if(!f)return;const data=await f.arrayBuffer();
+ const p={id:Date.now().toString(36),name:$('pn').value.trim(),chip:$('pc').value,cat:$('pk').value.trim(),addr:$('pa').value.trim()||'0x0',desc:$('pd').value.trim(),file:f.name,fav:false,ts:Date.now(),data};
+ S.list.push(p);await put(p);log('Saved project: '+p.name,'ok');render()};
+/* ---------- target + firmware ---------- */
+function setFam(f){S.fam=f;[...$('fam').children].forEach(b=>b.classList.toggle('on',b.dataset.f==f));$('chip').innerHTML=CH[f].map(c=>`<option>${c}</option>`).join('');upd()}
+$('fam').onclick=e=>{if(e.target.dataset.f)setFam(e.target.dataset.f)};$('chip').onchange=upd;
+function upd(){$('ftitle').textContent='Flash target';$('fsub').textContent=S.fw?$('chip').value+' · '+(S.fw.title||S.fw.name):$('chip').value;step()}
+function fwUi(){$('dtxt').textContent=S.fw?`${S.fw.name} · ${kb(S.fw.data.length)}`:'Drop a .bin or .hex here, or click to browse';$('save').disabled=!S.fw||!!S.fw.pid;upd()}
+function takeFile(f){if(!f)return;const r=new FileReader();r.onload=()=>{S.sel=null;S.fw={name:f.name,data:new Uint8Array(r.result)};if(/\.hex$/i.test(f.name))setFam('Arduino');fwUi();render();log('Loaded '+f.name+' ('+kb(f.size)+') locally, nothing is uploaded.')};r.readAsArrayBuffer(f)}
+$('drop').onclick=()=>$('file').click();$('drop').onkeydown=e=>{if(e.key=='Enter'||e.key==' ')$('file').click()};
+$('file').onchange=e=>takeFile(e.target.files[0]);
+$('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('over')};$('drop').ondragleave=()=>$('drop').classList.remove('over');
+$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');takeFile(e.dataTransfer.files[0])};
+$('save').onclick=()=>{$('add').click();$('pn').value=S.fw.name.replace(/\.\w+$/,'');const dt=new DataTransfer();dt.items.add(new File([S.fw.data],S.fw.name));$('pf2').files=dt.files};
+/* ---------- steps ---------- */
+function step(){const c=!!S.ld,f=!!S.fw;
+ $('s1').className='step '+(c?'done':'bad');$('s1t').textContent=c?'Board connected':'No board connected';
+ $('s2').className='step '+(f?'done':c?'on':'');$('s2t').textContent=f?S.fw.name:'Pick firmware';
+ $('s3').className='step '+(S.busy?'on':'');$('s3t').textContent=S.busy?'Writing…':'Write to the board';
+ $('bf').disabled=S.busy||!f||S.fam!='ESP32';$('bc').textContent=c?'Disconnect':'Connect'}
+/* ---------- device ---------- */
+const ADP={0x1a86:'CH340',0x10c4:'CP2102',0x0403:'FTDI',0x303a:'Espressif USB'};
+let lib;const getLib=()=>lib||(lib=import('https://cdn.jsdelivr.net/npm/esptool-js@0.5.4/bundle.js'));
+const hex=n=>'0x'+n.toString(16).padStart(4,'0');
+async function openLoader(){
+ if(!('serial' in navigator)){log('Web Serial is not available. Use Chrome or Edge on desktop and open this page directly, not inside an embedded preview.','er');return false}
+ try{if(!S.port)S.port=await navigator.serial.requestPort()}catch(e){log('No port selected');return false}
+ try{await stopMon();const {ESPLoader,Transport}=await getLib();
+  S.tr=new Transport(S.port,false);
+  S.ld=new ESPLoader({transport:S.tr,baudrate:+$('baud').value,romBaudrate:115200,terminal:{clean(){},writeLine:log,write:log}});
+  const chip=await S.ld.main();log('Connected: '+chip,'ok');
+  const i=S.port.getInfo?.()||{};
+  $('i-chip').textContent=chip;$('i-ad').textContent=ADP[i.usbVendorId]||'Unknown';$('i-usb').textContent=i.usbVendorId?hex(i.usbVendorId)+':'+hex(i.usbProductId):'–';
+  try{$('i-mac').textContent=await S.ld.chip.readMac(S.ld)}catch(e){}
+  try{const z=await S.ld.detectFlashSize?.();$('i-fs').textContent=typeof z=='number'?z/1048576+' MB':(z||'–')}catch(e){}
+  $('bs').textContent=chip+' ready';return true}
+ catch(e){log('Connection failed: '+(e.message||e)+'. Hold BOOT while connecting if the board does not enter download mode.','er');await closeLoader();return false}finally{step()}}
+async function closeLoader(){try{await S.tr?.disconnect()}catch(e){}S.ld=null;S.tr=null;$('bs').textContent=S.port?'Disconnected. Press Connect':'No board connected';step()}
+$('bc').onclick=async()=>{if(S.ld){await closeLoader();log('Disconnected')}else await openLoader()};
+$('insp').onclick=()=>{log('— Device information —');['chip','ad','usb','mac','fs'].forEach(k=>log(k+': '+$('i-'+k).textContent))};
+/* ---------- flash ---------- */
+const setP=v=>{$('bar').style.width=v+'%';$('pct').textContent=Math.round(v)+'%'};
+$('bf').onclick=async()=>{
+ if(!S.fw)return log('Choose a firmware first','er');
+ if(/\.hex$/i.test(S.fw.name))return log('.hex files are for Arduino/AVR boards. ESP boards need a .bin file.','er');
+ const addr=parseInt($('addr').value);if(isNaN(addr))return log('Flash address is not valid. Use a value like 0x10000.','er');
+ if(!S.ld&&!await openLoader())return;
+ if(!S.ld.chip.CHIP_NAME.replace('-','').toUpperCase().startsWith($('chip').value.replace('-','').toUpperCase()))log('Warning: connected chip is '+S.ld.chip.CHIP_NAME+', target says '+$('chip').value,'er');
+ S.busy=true;step();setP(0);const t0=Date.now();let ok=false;
+ try{let s='';for(let i=0;i<S.fw.data.length;i+=32768)s+=String.fromCharCode.apply(null,S.fw.data.subarray(i,i+32768));
+  log('Flashing '+S.fw.name+' to 0x'+addr.toString(16)+'…');
+  await S.ld.writeFlash({fileArray:[{data:s,address:addr}],flashSize:'keep',flashMode:'keep',flashFreq:'keep',eraseAll:$('erase').checked,compress:true,reportProgress:(i,w,t)=>setP(w/t*100)});
+  await S.ld.after();setP(100);ok=true;log('Done in '+((Date.now()-t0)/1000).toFixed(1)+' s. Board reset.','ok')}
+ catch(e){log('Flash failed: '+(e.message||e),'er')}
+ S.busy=false;await closeLoader();
+ const h=JSON.parse(localStorage.getItem('hist')||'[]');h.unshift({t:Date.now(),n:S.fw.title||S.fw.name,c:$('chip').value,s:S.fw.data.length,ok});localStorage.setItem('hist',JSON.stringify(h.slice(0,50)));drawHist()};
+/* ---------- monitor + history ---------- */
+async function stopMon(){if(!S.mon)return;const m=S.mon;S.mon=null;try{await m.r.cancel()}catch(e){}try{m.w.releaseLock()}catch(e){}try{await S.port.close()}catch(e){}$('mstart').textContent='Start monitor'}
+$('mstart').onclick=async()=>{if(S.mon)return stopMon();
+ try{if(!S.port)S.port=await navigator.serial.requestPort();if(S.ld)await closeLoader();await S.port.open({baudRate:+$('mbaud').value})}catch(e){return log('Could not open monitor: '+e.message,'er')}
+ const r=S.port.readable.getReader(),w=S.port.writable.getWriter();S.mon={r,w};$('mstart').textContent='Stop monitor';const dec=new TextDecoder();
+ (async()=>{try{for(;;){const {value,done}=await r.read();if(done)break;$('mon').textContent+=dec.decode(value);$('mon').scrollTop=1e9}}catch(e){}})()};
+const send=async()=>{if(!S.mon||!$('msend').value)return;await S.mon.w.write(new TextEncoder().encode($('msend').value+'\n'));$('msend').value=''};
+$('msb').onclick=send;$('msend').onkeydown=e=>{if(e.key=='Enter')send()};
+function drawHist(){let h=[];try{h=JSON.parse(localStorage.getItem('hist')||'[]')}catch(e){}
+ $('his').textContent=h.length?h.map(x=>`${new Date(x.t).toLocaleString()}  ${x.ok?'OK  ':'FAIL'}  ${x.n}  (${x.c}, ${kb(x.s)})`).join('\n'):'No flashes yet.'}
+document.querySelector('.tabs').onclick=e=>{const t=e.target.dataset.t;if(!t)return;[...e.currentTarget.children].forEach(b=>b.classList.toggle('on',b==e.target));['con','mon','his'].forEach(k=>$('t-'+k).hidden=k!=t)};
+setFam('ESP32');drawHist();log('Connect a board over USB and press Connect.');
+if(!('serial' in navigator))log('This browser has no Web Serial. Use Chrome or Edge on desktop.','er');
+load();
+</script></body></html>
